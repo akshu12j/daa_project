@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Study Planner</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family: Arial, sans-serif;
+}
+
+body{
+    background:#f4f6f9;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+
+.container{
+    width:90%;
+    max-width:900px;
+    background:white;
+    padding:30px;
+    border-radius:12px;
+    box-shadow:0 0 15px rgba(0,0,0,0.1);
+}
+
+h1{
+    text-align:center;
+    margin-bottom:25px;
+    color:#333;
+}
+
+.input-section{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:15px;
+    margin-bottom:20px;
+}
+
+input{
+    padding:12px;
+    border:1px solid #ccc;
+    border-radius:8px;
+    font-size:16px;
+}
+
+button{
+    padding:12px;
+    border:none;
+    border-radius:8px;
+    background:#007bff;
+    color:white;
+    font-size:16px;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+button:hover{
+    background:#0056b3;
+}
+
+.topic-list{
+    margin-top:20px;
+}
+
+.topic-card{
+    background:#f9fafc;
+    padding:15px;
+    border-radius:10px;
+    margin-bottom:12px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-left:5px solid #007bff;
+}
+
+.topic-info h3{
+    color:#333;
+}
+
+.topic-info p{
+    color:#555;
+    margin-top:5px;
+}
+
+.completed{
+    background:#d4edda;
+    border-left:5px solid green;
+}
+
+.result{
+    margin-top:25px;
+    padding:15px;
+    background:#eef5ff;
+    border-radius:10px;
+}
+
+.result h2{
+    margin-bottom:10px;
+}
+
+@media(max-width:700px){
+
+    .input-section{
+        grid-template-columns:1fr;
+    }
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>Smart Study Planner</h1>
+
+    <div class="input-section">
+
+        <input type="text" id="topicName" placeholder="Topic Name">
+
+        <input type="number" id="topicTime" placeholder="Time Required (hrs)">
+
+        <input type="number" id="topicWeight" placeholder="Priority Weight">
+
+        <input type="text" id="topicPrereq" placeholder="Prerequisites (comma separated)">
+
+    </div>
+
+    <button onclick="addTopic()">Add Topic</button>
+
+    <div class="topic-list" id="topicList"></div>
+
+    <div class="result">
+        <h2>Optimal Study Plan</h2>
+
+        <input type="number" id="availableHours" placeholder="Enter Available Hours">
+
+        <button onclick="generatePlan()" style="margin-top:10px;">
+            Generate Plan
+        </button>
+
+        <div id="planOutput" style="margin-top:15px;"></div>
+    </div>
+
+</div>
+
+<script>
+
+let topics = [];
+
+function addTopic(){
+
+    const name = document.getElementById('topicName').value;
+    const time = parseInt(document.getElementById('topicTime').value);
+    const weight = parseInt(document.getElementById('topicWeight').value);
+    const prereq = document.getElementById('topicPrereq').value;
+
+    if(!name || !time || !weight){
+        alert("Please fill all fields");
+        return;
+    }
+
+    const topic = {
+        id: topics.length + 1,
+        name,
+        time,
+        weight,
+        prereq: prereq ? prereq.split(',') : [],
+        completed:false
+    };
+
+    topics.push(topic);
+
+    displayTopics();
+
+    document.getElementById('topicName').value = "";
+    document.getElementById('topicTime').value = "";
+    document.getElementById('topicWeight').value = "";
+    document.getElementById('topicPrereq').value = "";
+}
+
+function displayTopics(){
+
+    const topicList = document.getElementById('topicList');
+
+    topicList.innerHTML = "";
+
+    topics.forEach((topic,index)=>{
+
+        const div = document.createElement('div');
+
+        div.className = topic.completed ?
+                        'topic-card completed' :
+                        'topic-card';
+
+        div.innerHTML = `
+
+            <div class="topic-info">
+                <h3>${topic.name}</h3>
+
+                <p>
+                    Time: ${topic.time} hrs |
+                    Priority: ${topic.weight}
+                </p>
+
+                <p>
+                    Prerequisites:
+                    ${topic.prereq.length ? topic.prereq.join(', ') : 'None'}
+                </p>
+            </div>
+
+            <button onclick="markCompleted(${index})">
+                Complete
+            </button>
+        `;
+
+        topicList.appendChild(div);
+    });
+}
+
+function markCompleted(index){
+
+    topics[index].completed = true;
+
+    displayTopics();
+}
+
+// DP Based Optimal Selection
+function generatePlan(){
+
+    const totalHours = parseInt(document.getElementById('availableHours').value);
+
+    if(!totalHours){
+        alert("Enter available hours");
+        return;
+    }
+
+    const available = topics.filter(t => !t.completed);
+
+    const n = available.length;
+
+    let dp = new Array(totalHours + 1).fill(0);
+
+    let selected = Array.from(
+        {length:n},
+        ()=> new Array(totalHours + 1).fill(false)
+    );
+
+    for(let i=0;i<n;i++){
+
+        for(let t=totalHours;t>=available[i].time;t--){
+
+            let newValue =
+                dp[t - available[i].time] + available[i].weight;
+
+            if(newValue > dp[t]){
+
+                dp[t] = newValue;
+
+                selected[i][t] = true;
+            }
+        }
+    }
+
+    let t = totalHours;
+
+    let chosen = [];
+
+    for(let i=n-1;i>=0;i--){
+
+        if(selected[i][t]){
+
+            chosen.push(available[i].name);
+
+            t -= available[i].time;
+        }
+    }
+
+    chosen.reverse();
+
+    let output = document.getElementById('planOutput');
+
+    output.innerHTML = `
+
+        <h3>Selected Topics:</h3>
+
+        <ul>
+            ${chosen.map(topic => `<li>${topic}</li>`).join('')}
+        </ul>
+
+        <p>
+            <strong>Maximum Priority Score:</strong>
+            ${dp[totalHours]}
+        </p>
+    `;
+}
+
+</script>
+
+</body>
+</html>
